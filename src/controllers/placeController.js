@@ -28,20 +28,10 @@ const validatePositiveInteger = (value, label) => {
   return numberValue;
 };
 
-const getAdultChildAccess = async (
-  adultId,
-  childId,
-  client = pool,
-) => {
-  const cleanAdultId = validatePositiveInteger(
-    adultId,
-    "Adulto",
-  );
+const getAdultChildAccess = async (adultId, childId, client = pool) => {
+  const cleanAdultId = validatePositiveInteger(adultId, "Adulto");
 
-  const cleanChildId = validatePositiveInteger(
-    childId,
-    "Niño/a",
-  );
+  const cleanChildId = validatePositiveInteger(childId, "Niño/a");
 
   const result = await client.query(
     `
@@ -68,10 +58,7 @@ const getAdultChildAccess = async (
   );
 
   if (result.rows.length === 0) {
-    throw createHttpError(
-      "No tienes permiso para acceder a este niño/a",
-      403,
-    );
+    throw createHttpError("No tienes permiso para acceder a este niño/a", 403);
   }
 
   return result.rows[0];
@@ -765,10 +752,13 @@ const completePlace = async (req, res) => {
       userProgress = createdProgress.rows[0] || null;
     }
 
+    const unlockedAchievements = await checkAndUnlockAchievements(
+      ownerId,
+      client,
+    );
+
     await client.query("COMMIT");
     committed = true;
-
-    const unlockedAchievements = await checkAndUnlockAchievements(ownerId);
 
     return res.status(201).json({
       message: isAdultManagingChild

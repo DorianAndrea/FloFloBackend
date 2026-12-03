@@ -110,7 +110,11 @@ const validatePositiveInteger = (value, label) => {
   return numberValue;
 };
 
-const validateLearningContext = async (learningContextId, client = pool) => {
+const validateLearningContext = async (
+  learningContextId,
+  client = pool,
+  { allowUnspecified = false } = {},
+) => {
   const cleanLearningContextId = validatePositiveInteger(
     learningContextId,
     "Contexto de aprendizaje",
@@ -127,11 +131,11 @@ const validateLearningContext = async (learningContextId, client = pool) => {
       color,
       description
     FROM "FloFlo".learning_context
-    WHERE id=$1
-      AND is_active=true
-      AND context_key<>'unspecified'
+    WHERE id = $1
+      AND is_active = true
+      AND ($2::boolean OR context_key <> 'unspecified')
     `,
-    [cleanLearningContextId],
+    [cleanLearningContextId, allowUnspecified],
   );
 
   if (result.rows.length === 0) {
@@ -142,8 +146,8 @@ const validateLearningContext = async (learningContextId, client = pool) => {
 };
 
 const normalizeRoutineSteps = (steps) => {
-  if (!Array.isArray(steps) || steps.length === 0) {
-    throw createHttpError("La experiencia debe incluir al menos un paso", 400);
+  if (!Array.isArray(steps)) {
+    throw createHttpError("steps debe ser una lista", 400);
   }
 
   return steps.map((step, index) => {
@@ -691,12 +695,12 @@ const createRoutine = async (req, res) => {
       );
     }
 
+    const cleanSteps = normalizeRoutineSteps(steps);
+
     const learningContext = await validateLearningContext(
       learning_context_id,
       client,
     );
-
-    const cleanSteps = normalizeRoutineSteps(steps);
 
     let cleanExperienceTemplateId = null;
 
@@ -948,12 +952,6 @@ const updateRoutine = async (req, res) => {
         400,
       );
     }
-
-    const learningContext = await validateLearningContext(
-      learning_context_id,
-      client,
-    );
-
     /*
      * Verifica primero que la rutina exista
      * y pertenezca al niño/a correcto.
@@ -973,6 +971,20 @@ const updateRoutine = async (req, res) => {
     if (currentRoutineResult.rows.length === 0) {
       throw createHttpError("Rutina no encontrada", 404);
     }
+
+    const currentRoutine = currentRoutineResult.rows[0];
+
+    const isKeepingOriginalContext =
+      Number(learning_context_id) ===
+      Number(currentRoutine.learning_context_id);
+
+    const learningContext = await validateLearningContext(
+      learning_context_id,
+      client,
+      {
+        allowUnspecified: isKeepingOriginalContext,
+      },
+    );
 
     /*
      * Actualiza información principal.
@@ -1033,13 +1045,6 @@ const updateRoutine = async (req, res) => {
     if (steps !== undefined) {
       if (!Array.isArray(steps)) {
         throw createHttpError("steps debe ser una lista", 400);
-      }
-
-      if (steps.length === 0) {
-        throw createHttpError(
-          "La experiencia debe incluir al menos un paso",
-          400,
-        );
       }
 
       /*
@@ -2611,11 +2616,11 @@ const completeRoutine = async (req, res) => {
         userProgress = createdProgress.rows[0] || null;
       }
     }
-    await client.query("COMMIT");
-
     const unlockedAchievements = alreadyCompleted
       ? []
-      : await checkAndUnlockAchievements(ownerId);
+      : await checkAndUnlockAchievements(ownerId, client);
+
+    await client.query("COMMIT");
 
     res.status(alreadyCompleted ? 200 : 201).json({
       message: alreadyCompleted

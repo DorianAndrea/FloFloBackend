@@ -1,5 +1,9 @@
 const pool = require("../database/db");
 
+const {
+  checkAndUnlockAchievements,
+} = require("../services/achievementService");
+
 const createHttpError = (message, statusCode = 400) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -31,20 +35,10 @@ const calculateLevel = (points) => {
  * Todos los perfiles asociados pueden crear y editar.
  * can_manage_team se utiliza solamente para restringir la eliminación.
  */
-const getAdultChildAccess = async (
-  adultId,
-  childId,
-  client = pool,
-) => {
-  const cleanAdultId = validatePositiveInteger(
-    adultId,
-    "Adulto",
-  );
+const getAdultChildAccess = async (adultId, childId, client = pool) => {
+  const cleanAdultId = validatePositiveInteger(adultId, "Adulto");
 
-  const cleanChildId = validatePositiveInteger(
-    childId,
-    "Niño/a",
-  );
+  const cleanChildId = validatePositiveInteger(childId, "Niño/a");
 
   const result = await client.query(
     `
@@ -71,10 +65,7 @@ const getAdultChildAccess = async (
   );
 
   if (result.rows.length === 0) {
-    throw createHttpError(
-      "No tienes permiso para acceder a este niño/a",
-      403,
-    );
+    throw createHttpError("No tienes permiso para acceder a este niño/a", 403);
   }
 
   return result.rows[0];
@@ -632,6 +623,10 @@ const completeContactConversation = async (req, res) => {
       );
     }
 
+    const unlockedAchievements = alreadyCompleted
+      ? []
+      : await checkAndUnlockAchievements(ownerId, client);
+
     await client.query("COMMIT");
 
     return res.json({
@@ -645,6 +640,7 @@ const completeContactConversation = async (req, res) => {
       alreadyCompleted,
 
       progress: progressResult.rows[0] || null,
+      unlockedAchievements,
     });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});

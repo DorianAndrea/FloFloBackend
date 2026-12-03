@@ -1,6 +1,8 @@
 const pool = require("../database/db");
 
-const { unlockAchievement } = require("../services/achievementService");
+const {
+  checkAndUnlockAchievements,
+} = require("../services/achievementService");
 
 const calculateLevel = (points) => {
   if (points >= 100) return 5;
@@ -26,20 +28,10 @@ const validatePositiveInteger = (value, label) => {
   return numberValue;
 };
 
-const getAdultChildAccess = async (
-  adultId,
-  childId,
-  client = pool,
-) => {
-  const cleanAdultId = validatePositiveInteger(
-    adultId,
-    "Adulto",
-  );
+const getAdultChildAccess = async (adultId, childId, client = pool) => {
+  const cleanAdultId = validatePositiveInteger(adultId, "Adulto");
 
-  const cleanChildId = validatePositiveInteger(
-    childId,
-    "Niño/a",
-  );
+  const cleanChildId = validatePositiveInteger(childId, "Niño/a");
 
   const result = await client.query(
     `
@@ -66,10 +58,7 @@ const getAdultChildAccess = async (
   );
 
   if (result.rows.length === 0) {
-    throw createHttpError(
-      "No tienes permiso para acceder a este niño/a",
-      403,
-    );
+    throw createHttpError("No tienes permiso para acceder a este niño/a", 403);
   }
 
   return result.rows[0];
@@ -557,58 +546,10 @@ const completeConversation = async (req, res) => {
       );
     }
 
-    const completedCount = await client.query(
-      `
-      SELECT COUNT(*) AS count
-      FROM "FloFlo".conversation_progress
-      WHERE user_id = $1
-        AND completed = true
-      `,
-      [ownerId],
+    const unlockedAchievements = await checkAndUnlockAchievements(
+      ownerId,
+      client,
     );
-
-    const totalCompleted = Number(completedCount.rows[0].count);
-
-    const unlockedAchievements = [];
-
-    const tryUnlockAchievement = async (achievementId) => {
-      const unlocked = await unlockAchievement(ownerId, achievementId);
-
-      if (!unlocked) return;
-
-      const achievementResult = await client.query(
-        `
-        SELECT *
-        FROM "FloFlo".achievement
-        WHERE id = $1
-        `,
-        [achievementId],
-      );
-
-      if (achievementResult.rows.length > 0) {
-        unlockedAchievements.push(achievementResult.rows[0]);
-      }
-    };
-
-    if (totalCompleted === 1) {
-      await tryUnlockAchievement(1);
-    }
-
-    if (totalCompleted === 5) {
-      await tryUnlockAchievement(2);
-    }
-
-    if (totalCompleted === 10) {
-      await tryUnlockAchievement(3);
-    }
-
-    if (newPoints === 1) {
-      await tryUnlockAchievement(4);
-    }
-
-    if (newPoints === 10) {
-      await tryUnlockAchievement(5);
-    }
 
     await client.query("COMMIT");
 
