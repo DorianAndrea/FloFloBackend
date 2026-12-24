@@ -1,6 +1,7 @@
 const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
 const upload = require("../middleware/upload");
+const { requirePublicAccess } = require("../middleware/accessModeMiddleware");
 
 const {
   authLimiter,
@@ -22,7 +23,13 @@ const {
 
 const router = express.Router();
 
-router.post("/register", registerLimiter, upload.single("avatar"), register);
+router.post(
+  "/register",
+  registerLimiter,
+  requirePublicAccess,
+  upload.single("avatar"),
+  register,
+);
 
 router.post("/login", authLimiter, login);
 
@@ -34,7 +41,7 @@ router.put(
   "/change-password",
   changePasswordLimiter,
   authMiddleware,
-  changePassword
+  changePassword,
 );
 
 router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);

@@ -1,6 +1,6 @@
-
 const jwt = require("jsonwebtoken");
 const pool = require("../database/db");
+const { isAllowedTestUser } = require("./accessModeMiddleware");
 
 const authMiddleware = async (req, res, next) => {
   try {
@@ -58,6 +58,13 @@ const authMiddleware = async (req, res, next) => {
     if (user.is_active !== true) {
       return res.status(403).json({
         message: "Esta cuenta se encuentra desactivada",
+      });
+    }
+
+    if (!isAllowedTestUser(user.id)) {
+      return res.status(403).json({
+        code: "FLOFLO_TEST_ONLY",
+        message: "FloFlo se encuentra en una etapa de acceso controlado.",
       });
     }
 

@@ -27,6 +27,7 @@ const experienceLibraryRoutes = require("./routes/experienceLibraryRoutes");
 const experienceFavoriteRoutes = require("./routes/experienceFavoriteRoutes");
 const experienceRecommendationRoutes = require("./routes/experienceRecommendationRoutes");
 const experienceRecentRoutes = require("./routes/experienceRecentRoutes");
+const privacyRoutes = require("./routes/privacyRoutes");
 
 const app = express();
 
@@ -91,7 +92,7 @@ app.use("/api/experience-favorites", experienceFavoriteRoutes);
 app.use("/api/experience-recommendations", experienceRecommendationRoutes);
 app.use("/api/experience-recents", experienceRecentRoutes);
 app.use("/api/support", supportRoutes);
-
+app.use("/api/privacy", privacyRoutes);
 
 app.get("/", (req, res) => {
   res.send("Backend FloFlo funcionando");

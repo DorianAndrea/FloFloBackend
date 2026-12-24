@@ -2,7 +2,9 @@ const express = require("express");
 const router = express.Router();
 const upload = require("../middleware/upload");
 const authMiddleware = require("../middleware/authMiddleware");
-
+const {
+  requirePublicAccess,
+} = require("../middleware/accessModeMiddleware");
 const {
   getMyChildren,
   createChildProfile,
@@ -61,12 +63,14 @@ router.post(
 router.post(
   "/me/link-code",
   authMiddleware,
+  requirePublicAccess,
   createMyLinkCode,
 );
 
 router.post(
   "/me/children/link",
   authMiddleware,
+  requirePublicAccess,
   linkChildToMe,
 );
 
@@ -104,11 +108,13 @@ router.delete(
 
 router.get(
   "/team/invitations/:token",
+  requirePublicAccess,
   getSupportTeamInvitation,
 );
 
 router.post(
   "/team/invitations/:token/register-and-accept",
+  requirePublicAccess,
   registerAndAcceptSupportTeamInvitation,
 );
 
